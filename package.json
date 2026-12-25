@@ -18,7 +18,12 @@
       }
     }
   },
+  "bin": {
+    "nativ": "bin/nativ.js",
+    "nativ-sdk": "bin/nativ.js"
+  },
   "files": [
+    "bin",
     "dist",
     "LICENSE",
     "README.md"
@@ -48,7 +53,8 @@
     "subtitles",
     "ai",
     "ai-agents",
-    "typescript"
+    "typescript",
+    "cli"
   ],
   "author": "Nativ <founders@usenativ.com>",
   "license": "MIT",

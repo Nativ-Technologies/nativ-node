@@ -39,7 +39,25 @@ for (const r of results) {
 
 `sharedContext: true` sends up to 32 texts in one request. Terms stay consistent, it is faster, and it costs one translation per request. Without it, each text is a separate paid translation.
 
-To translate a whole locale file, use the command line tool from the [Python package](https://pypi.org/project/nativ/): `uvx nativ localize locales/en.json --to fr,de,ja`.
+## Localize an app
+
+```bash
+npx nativ-sdk localize locales/en.json --to fr,de,ja
+# locales/fr.json: 42 translated, 0 kept
+# locales/de.json: 42 translated, 0 kept
+# locales/ja.json: 42 translated, 0 kept
+```
+
+This reads JSON locale files (nested or flat keys), Flutter ARB files and Chrome extension messages.
+
+- **Only missing strings are translated.** Run it again after adding strings and you pay for the new ones alone. Existing translations and extra keys stay as they are.
+- **Placeholders are checked.** A translation that loses `{name}`, `{{count}}`, `%s`, a tag or an ICU plural is left out and reported, because it could break the app. Run the command again to retry it.
+- **Related strings go together**, up to 32 in one paid request, so terms stay consistent.
+- **`--dry-run`** shows what would be translated. It needs no API key and costs nothing.
+
+Add `--context "Banking app for teenagers"` to say what the app is, `--out "i18n/{lang}/{name}"` to choose where files go, and `--json` for a report that scripts and AI agents can read. For YAML and PO files, use the [GitHub Action](https://github.com/Nativ-Technologies/nativ-github-action).
+
+If your library uses key suffixes for plurals (`item_one`, `item_other`), they are translated as they are. Add `_few` and `_many` yourself for languages that need them.
 
 ## Features
 

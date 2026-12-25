@@ -151,7 +151,7 @@ function translateBody(
 }
 
 /** Group texts into requests the API accepts, keeping their order. */
-function sharedRequests(texts: string[]): string[][] {
+export function sharedRequests(texts: string[]): string[][] {
   const groups: string[][] = [];
   let current: string[] = [];
   for (const text of texts) {

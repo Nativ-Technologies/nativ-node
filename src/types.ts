@@ -171,7 +171,11 @@ export interface TranslateBatchOptions {
   sourceLanguage?: string;
   sourceLanguageCode?: string;
   context?: string;
+  /** Inline CSV used for every text, for example "term,translation\nbrand,marque". */
+  glossary?: string;
   formality?: string;
+  /** Character limit for each translation, for example 30 for ad headlines. */
+  maxCharacters?: number;
   /**
    * Translate related texts together, up to 32 in one paid request, so terms
    * stay consistent. If a request fails, no results are returned.

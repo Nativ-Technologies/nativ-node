@@ -53,6 +53,17 @@ describe("related texts sent together", () => {
     expect(sent).not.toHaveProperty("sharedContext");
   });
 
+  it("follow one glossary and one character limit", async () => {
+    const fetch = translator();
+    globalThis.fetch = fetch as never;
+    const glossary = "term,translation\ndelivery,Versand";
+    await client().translateBatch(["Save now", "Free delivery"], "German", {
+      sharedContext: true, glossary, maxCharacters: 30,
+    });
+    const sent = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(sent).toMatchObject({ glossary, max_characters: 30 });
+  });
+
   it("are split when the list is long, in order", async () => {
     const fetch = translator();
     globalThis.fetch = fetch as never;

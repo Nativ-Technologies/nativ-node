@@ -37,7 +37,7 @@ for (const r of results) {
 }
 ```
 
-`sharedContext: true` sends up to 32 texts in one request. Terms stay consistent, it is faster, and it costs one translation per request. Without it, each text is a separate paid translation.
+`sharedContext: true` sends up to 32 texts in one request. Terms stay consistent, it is faster, and it costs one translation per request. Without it, each text is a separate paid translation. `glossary` and `maxCharacters` (for example 30 for ad headlines) apply to every text in the list.
 
 ## Localize an app
 

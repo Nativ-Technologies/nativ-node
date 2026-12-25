@@ -80,14 +80,31 @@ function resolveApiKey(apiKey?: string): string {
   return key;
 }
 
+/** The API's own explanation. Field errors name the field that was wrong. */
+function errorMessage(body: Record<string, unknown>, status: number): string {
+  const detail = body.detail ?? body.message;
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .filter((item) => item && typeof item === "object" && item.msg)
+      .map((item) => {
+        const field = (Array.isArray(item.loc) ? item.loc : [])
+          .filter((part: unknown) => !["body", "query", "path"].includes(String(part)))
+          .join(".");
+        return field ? `${field}: ${item.msg}` : String(item.msg);
+      });
+    return parts.join("; ") || JSON.stringify(detail);
+  }
+  if (detail && typeof detail === "object") return JSON.stringify(detail);
+  return detail ? String(detail) : `HTTP ${status}`;
+}
+
 function raiseForStatus(
   status: number,
   body: Record<string, unknown>,
 ): void {
   if (status >= 200 && status < 300) return;
 
-  const detail =
-    (body.detail as string) ?? (body.message as string) ?? `HTTP ${status}`;
+  const detail = errorMessage(body, status);
   const opts = { statusCode: status, body };
 
   const excMap: Record<number, new (...a: any[]) => NativError> = {
@@ -100,6 +117,98 @@ function raiseForStatus(
   if (excMap[status]) throw new excMap[status](detail, opts);
   if (status >= 400 && status < 500) throw new ValidationError(detail, opts);
   throw new ServerError(detail, opts);
+}
+
+// One shared request takes this many texts. The API allows more, but answers
+// this size comfortably within its time limit.
+const SHARED_REQUEST_TEXTS = 32;
+const SHARED_REQUEST_CHARACTERS = 50_000;
+const SHARED_TIMEOUT = 200_000; // The API gives up on its own after 180 seconds.
+
+function translateBody(
+  text: string,
+  targetLanguage: string,
+  options: TranslateOptions,
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    text,
+    language: targetLanguage,
+    source_language: options.sourceLanguage ?? "English",
+    source_language_code: options.sourceLanguageCode ?? "en",
+    tool: "api",
+    include_tm_info: options.includeTmInfo ?? true,
+    backtranslate: options.backtranslate ?? false,
+    include_rationale: options.includeRationale ?? true,
+  };
+  if (options.targetLanguageCode)
+    body.language_code = options.targetLanguageCode;
+  if (options.context) body.context = options.context;
+  if (options.glossary) body.glossary = options.glossary;
+  if (options.formality) body.formality = options.formality;
+  if (options.maxCharacters != null)
+    body.max_characters = options.maxCharacters;
+  return body;
+}
+
+/** Group texts into requests the API accepts, keeping their order. */
+export function sharedRequests(texts: string[]): string[][] {
+  const groups: string[][] = [];
+  let current: string[] = [];
+  for (const text of texts) {
+    if (JSON.stringify([text]).length > SHARED_REQUEST_CHARACTERS) {
+      throw new ValidationError(
+        "One of the texts is longer than 50,000 characters. Split it into shorter parts.",
+      );
+    }
+    if (
+      current.length >= SHARED_REQUEST_TEXTS ||
+      (current.length > 0 &&
+        JSON.stringify([...current, text]).length > SHARED_REQUEST_CHARACTERS)
+    ) {
+      groups.push(current);
+      current = [];
+    }
+    current.push(text);
+  }
+  if (current.length > 0) groups.push(current);
+  return groups;
+}
+
+function parseShared(
+  texts: string[],
+  data: Record<string, unknown>,
+): Translation[] {
+  let translated: unknown;
+  try {
+    translated = JSON.parse(String(data.translated_text));
+  } catch {
+    translated = undefined;
+  }
+  if (
+    !Array.isArray(translated) ||
+    translated.length !== texts.length ||
+    translated.some(
+      (text, i) => typeof text !== "string" || (texts[i].trim() && !text.trim()),
+    )
+  ) {
+    throw new NativError(
+      "Nativ returned an incomplete batch, so none of it is used. Try again with fewer texts.",
+    );
+  }
+  const details = (data.segment_details ?? []) as Record<string, unknown>[];
+  const cost = (data.metadata as Record<string, unknown> | undefined)?.cost ?? 0;
+  return (translated as string[]).map((text, i) =>
+    parseTranslation({
+      translated_text: text,
+      tm_match: details[i]?.tm_match,
+      // One request has one cost. Keep it on the first text, so that adding up
+      // the results gives the total.
+      metadata: {
+        word_count: text.split(/\s+/).filter(Boolean).length,
+        cost: i === 0 ? cost : 0,
+      },
+    }),
+  );
 }
 
 async function resolveFile(
@@ -253,11 +362,19 @@ export class Nativ {
       try {
         respBody = (await resp.json()) as Record<string, unknown>;
       } catch {
-        respBody = { detail: await resp.text().catch(() => "") };
+        // Not JSON, for example a gateway's error page.
+        respBody = {};
       }
 
       raiseForStatus(resp.status, respBody);
       return respBody;
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+      throw new NativError(
+        `Nativ did not answer within ${Math.round(timeout / 1000)} seconds. The work may ` +
+          "still have finished, so check usage in the dashboard before repeating a paid step.",
+        { cause: error },
+      );
     } finally {
       clearTimeout(timer);
     }
@@ -278,24 +395,7 @@ export class Nativ {
     targetLanguage: string,
     options: TranslateOptions = {},
   ): Promise<Translation> {
-    const body: Record<string, unknown> = {
-      text,
-      language: targetLanguage,
-      source_language: options.sourceLanguage ?? "English",
-      source_language_code: options.sourceLanguageCode ?? "en",
-      tool: "api",
-      include_tm_info: options.includeTmInfo ?? true,
-      backtranslate: options.backtranslate ?? false,
-      include_rationale: options.includeRationale ?? true,
-    };
-    if (options.targetLanguageCode)
-      body.language_code = options.targetLanguageCode;
-    if (options.context) body.context = options.context;
-    if (options.glossary) body.glossary = options.glossary;
-    if (options.formality) body.formality = options.formality;
-    if (options.maxCharacters != null)
-      body.max_characters = options.maxCharacters;
-
+    const body = translateBody(text, targetLanguage, options);
     const data = await this.request("POST", "/text/culturalize", {
       json: body,
     });
@@ -303,19 +403,40 @@ export class Nativ {
   }
 
   /**
-   * Translate multiple texts to the same target language.
+   * Translate multiple texts to the same target language, in order.
    *
-   * Convenience wrapper that calls {@link translate} for each text.
+   * With `sharedContext: true`, related texts are translated together, up to 32
+   * in one request. Terms stay consistent, and it costs one translation per
+   * request instead of one per text. Best for UI strings.
    */
   async translateBatch(
     texts: string[],
     targetLanguage: string,
     options: TranslateBatchOptions = {},
   ): Promise<Translation[]> {
+    const { sharedContext, ...rest } = options;
+    if (sharedContext) {
+      const results: Translation[] = [];
+      for (const group of sharedRequests(texts)) {
+        const body = translateBody(JSON.stringify(group), targetLanguage, {
+          ...rest,
+          includeRationale: false,
+        });
+        // The API reads a list of texts only for the workflows it knows. This
+        // one is shared with the MCP server.
+        body.origin = "mcp_batch_translation";
+        const data = await this.request("POST", "/text/culturalize", {
+          json: body,
+          timeout: Math.max(this.timeout, SHARED_TIMEOUT),
+        });
+        results.push(...parseShared(group, data));
+      }
+      return results;
+    }
     return Promise.all(
       texts.map((t) =>
         this.translate(t, targetLanguage, {
-          ...options,
+          ...rest,
           includeTmInfo: true,
           backtranslate: false,
           includeRationale: false,

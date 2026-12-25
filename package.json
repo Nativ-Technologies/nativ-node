@@ -1,7 +1,7 @@
 {
   "name": "nativ-sdk",
-  "version": "0.2.0",
-  "description": "Node.js/TypeScript SDK for the Nativ AI localization platform",
+  "version": "0.3.0",
+  "description": "AI localization and translation in your brand voice: Node.js and TypeScript SDK for text, i18n strings, images, dubbing and subtitles",
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -34,13 +34,21 @@
     "prepublishOnly": "npm run build"
   },
   "keywords": [
+    "nativ",
     "localization",
+    "localisation",
     "translation",
+    "culturalization",
+    "transcreation",
     "i18n",
     "l10n",
+    "brand-voice",
+    "translation-memory",
+    "dubbing",
+    "subtitles",
     "ai",
-    "nativ",
-    "culturalization"
+    "ai-agents",
+    "typescript"
   ],
   "author": "Nativ <founders@usenativ.com>",
   "license": "MIT",
@@ -48,7 +56,7 @@
     "type": "git",
     "url": "https://github.com/Nativ-Technologies/nativ-node.git"
   },
-  "homepage": "https://usenativ.com",
+  "homepage": "https://www.usenativ.com/integrations/build/",
   "bugs": {
     "url": "https://github.com/Nativ-Technologies/nativ-node/issues"
   },

@@ -172,6 +172,11 @@ export interface TranslateBatchOptions {
   sourceLanguageCode?: string;
   context?: string;
   formality?: string;
+  /**
+   * Translate related texts together, up to 32 in one paid request, so terms
+   * stay consistent. If a request fails, no results are returned.
+   */
+  sharedContext?: boolean;
 }
 
 // -----------------------------------------------------------------------

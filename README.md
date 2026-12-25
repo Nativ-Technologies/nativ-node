@@ -1,14 +1,18 @@
-# Nativ Node.js/TypeScript SDK
+# Nativ Node.js and TypeScript SDK
 
-The official Node.js client for the [Nativ](https://usenativ.com) AI localization platform.
+Localize text, app strings, images, video and subtitles in your brand's voice, from Node.js. This is the official client for [Nativ](https://www.usenativ.com), an AI localization platform.
 
-Wraps the full Nativ REST API with **TypeScript types**, zero runtime dependencies (uses native `fetch`), and ESM + CommonJS dual output.
+Every translation uses your workspace's translation memory, glossary, style guides and brand voice. Fully typed, no runtime dependencies, ESM and CommonJS.
 
 ## Installation
 
 ```bash
 npm install nativ-sdk
 ```
+
+The package is `nativ-sdk`. The npm package called `nativ` is an unrelated project.
+
+Create an API key in the [Nativ dashboard](https://dashboard.usenativ.com/settings?tab=api-keys), under Settings, API Keys. Put it in `NATIV_API_KEY`, and keep it on your server: never ship it to a browser or a mobile app.
 
 ## Quick start
 
@@ -22,15 +26,20 @@ const result = await client.translate("Launch your product globally", "French");
 console.log(result.translatedText); // "Lancez votre produit à l'international"
 console.log(result.tmMatch);        // TM match details (score, source, etc.)
 
-// Batch translate
+// Translate related strings together
 const results = await client.translateBatch(
   ["Sign up", "Log in", "Settings"],
   "German",
+  { context: "Buttons in a mobile app", sharedContext: true },
 );
 for (const r of results) {
   console.log(r.translatedText);
 }
 ```
+
+`sharedContext: true` sends up to 32 texts in one request. Terms stay consistent, it is faster, and it costs one translation per request. Without it, each text is a separate paid translation.
+
+To translate a whole locale file, use the command line tool from the [Python package](https://pypi.org/project/nativ/): `uvx nativ localize locales/en.json --to fr,de,ja`.
 
 ## Features
 
@@ -176,29 +185,29 @@ await client.createStyleGuide(
 
 ## Error handling
 
+Every error says what happened in `message`, and what to do next in `hint`.
+
 ```typescript
-import { Nativ, InsufficientCreditsError, AuthenticationError } from "nativ-sdk";
+import { Nativ, NativError } from "nativ-sdk";
 
 const client = new Nativ();
 
 try {
   const result = await client.translate("Hello", "French");
-} catch (e) {
-  if (e instanceof AuthenticationError) {
-    console.log("Bad API key");
-  } else if (e instanceof InsufficientCreditsError) {
-    console.log("Top up at dashboard.usenativ.com");
+} catch (error) {
+  if (error instanceof NativError) {
+    console.log(error.message, error.hint);
   }
 }
 ```
 
-All exceptions extend `NativError` and carry `statusCode` and `body` properties.
+All errors extend `NativError` and carry `hint`, `statusCode` and `body`.
 
-| Exception                  | HTTP | When                          |
+| Error                      | HTTP | When                          |
 |----------------------------|------|-------------------------------|
 | `AuthenticationError`      | 401  | Invalid or missing API key    |
 | `InsufficientCreditsError` | 402  | Not enough credits            |
-| `ValidationError`          | 400  | Bad request parameters        |
+| `ValidationError`          | 400, 422 | Bad request parameters    |
 | `NotFoundError`            | 404  | Resource not found            |
 | `RateLimitError`           | 429  | Too many requests             |
 | `ServerError`              | 5xx  | Nativ API server error        |
@@ -218,11 +227,12 @@ const client = new Nativ({
 - Node.js 18+ (uses native `fetch`)
 - Zero runtime dependencies
 
-## Related packages
+## For AI agents
 
-- **[nativ](https://pypi.org/project/nativ/)** (Python SDK)
-- **[nativ-mcp](https://pypi.org/project/nativ-mcp/)** — MCP server for Claude, Cursor, etc.
-- **[langchain-nativ](https://pypi.org/project/langchain-nativ/)** — LangChain tool
+- **[Nativ MCP server](https://www.usenativ.com/integrations/mcp/)**: use Nativ from Claude, ChatGPT, Cursor and other AI apps.
+- **[nativ-vercel-ai](https://www.npmjs.com/package/nativ-vercel-ai)**: tools for the Vercel AI SDK.
+- **[nativ](https://pypi.org/project/nativ/)**: the Python SDK and command line tool.
+- **[Coding agents](https://www.usenativ.com/integrations/coding-agents/)**: set up Claude Code, Codex, Cursor, VS Code and Gemini CLI.
 
 ## License
 

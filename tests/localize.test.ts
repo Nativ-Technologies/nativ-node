@@ -121,6 +121,9 @@ it.each([
   ["{{ count }} left", "{{count}} restants", true],
   ['Read <a href="/en">terms</a>', 'Lire <a href="/fr">conditions</a>', true],
   ["Read <b>this</b>", "Lire ceci", false],
+  ["Hi %{name}", "Bonjour %{name}", true],
+  ["Hi %{name}", "Bonjour {name}", false],
+  ["{percent}% off", "{percent} % de réduction", true],
 ])("placeholder rule: %s and %s", (source, translation, same) => {
   expect(placeholderProblem(source, translation) === undefined).toBe(same);
 });

@@ -97,7 +97,7 @@ export function languageCode(language: string): string {
 // ---------------------------------------------------------------------------
 
 const CODE =
-  /(?<double>\{\{[^{}]*\}\})|(?<other>\$\{[^{}]*\}|\$t\([^)]*\)|\$[A-Za-z0-9_@]+\$|%\([A-Za-z_]\w*\)[sdif]|%(?:\d+\$)?[-+0#]*\d*(?:\.\d+)?(?:hh|ll|[hlLqjzt])?[sdiufFeEgGxXoc@])|(?<tag><\/?[A-Za-z][\w.-]*)(?:\s[^<>]*)?\/?>/g;
+  /(?<double>\{\{[^{}]*\}\})|(?<other>[$%]\{[^{}]*\}|\$t\([^)]*\)|\$[A-Za-z0-9_@]+\$|%\([A-Za-z_]\w*\)[sdif]|%(?:\d+\$)?[-+0#]*\d*(?:\.\d+)?(?:hh|ll|[hlLqjzt])?[sdiufFeEgGxXoc@])|(?<tag><\/?[A-Za-z][\w.-]*)(?:\s[^<>]*)?\/?>/g;
 
 /** Names of `{arguments}`, including those inside ICU plural branches. */
 function icuArguments(text: string): Set<string> {
@@ -139,7 +139,7 @@ function icuArguments(text: string): Set<string> {
   return found;
 }
 
-/** Everything in a string that code reads: `{name}`, `%s`, `<b>`. */
+/** Everything in a string that code reads: `{name}`, `%{name}`, `%s`, `<b>`. */
 export function placeholders(text: string): Map<string, number> {
   const found = new Map<string, number>();
   for (const { groups = {} } of text.matchAll(CODE)) {
@@ -281,7 +281,7 @@ async function read(file: string): Promise<{ data: Json; text: string }> {
 function describe(context: string | undefined, paths: Path[]): string {
   const about =
     "These are interface strings from an app's locale file. Keep placeholders such as {name}, " +
-    "{{count}} and %s, HTML tags and ICU plural syntax exactly as they are. Their keys, in the " +
+    "%{name}, {{count}} and %s, HTML tags and ICU plural syntax exactly as they are. Their keys, in the " +
     `same order: ${paths.map((path) => path.join(".")).join(", ")}`;
   return context?.trim() ? `${context.trim()}\n${about}` : about;
 }

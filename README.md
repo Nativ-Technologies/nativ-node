@@ -247,10 +247,10 @@ const client = new Nativ({
 
 ## For AI agents
 
-- **[Nativ MCP server](https://www.usenativ.com/integrations/mcp/)**: use Nativ from Claude, ChatGPT, Cursor and other AI apps.
+- **[Nativ MCP server](https://www.usenativ.com/integrations/mcp/)**: use Nativ from Claude, ChatGPT, Grok Build and other AI apps.
 - **[nativ-vercel-ai](https://www.npmjs.com/package/nativ-vercel-ai)**: tools for the Vercel AI SDK.
 - **[nativ](https://pypi.org/project/nativ/)**: the Python SDK and command line tool.
-- **[Coding agents](https://www.usenativ.com/integrations/coding-agents/)**: set up Claude Code, Codex, Cursor, VS Code and Gemini CLI.
+- **[Coding agents](https://www.usenativ.com/integrations/coding-agents/)**: set up Claude Code, Codex, Grok Build (formerly Cursor), VS Code, Antigravity and more.
 
 ## License
 

@@ -20,6 +20,7 @@ import type {
   ClonedVoice,
   CulturalInspection,
   FileInput,
+  ImageReplacement,
   ImageResult,
   Language,
   LocalizeSubtitlesOptions,
@@ -251,6 +252,11 @@ async function resolveFile(
   };
 }
 
+/** A small Buffer shares its memory with other data, so copy only the file's own bytes. */
+function toBlob(file: { data: Buffer; contentType: string }): Blob {
+  return new Blob([new Uint8Array(file.data)], { type: file.contentType });
+}
+
 function guessContentType(filename: string): string {
   const ext = filename.split(".").pop()?.toLowerCase();
   const map: Record<string, string> = {
@@ -455,7 +461,7 @@ export class Nativ {
     const form = new FormData();
     form.append(
       "file",
-      new Blob([file.data.buffer as ArrayBuffer], { type: file.contentType }),
+      toBlob(file),
       file.filename,
     );
 
@@ -465,11 +471,62 @@ export class Nativ {
     return { extractedText: (data.extracted_text as string) ?? "" };
   }
 
+  /**
+   * Read the separate pieces of text in an image, in reading order.
+   * Translate them, then pass both to `localizeImage`.
+   */
+  async extractTextSegments(image: FileInput): Promise<string[]> {
+    const file = await resolveFile(image);
+    const form = new FormData();
+    form.append("file", toBlob(file), file.filename);
+
+    const data = await this.request("POST", "/text/extract-segments", {
+      formData: form,
+    });
+    const segments = (data.segments as { text?: string }[] | undefined) ?? [];
+    return segments.map((s) => s.text ?? "").filter((text) => text.trim());
+  }
+
   // -------------------------------------------------------------------
   // Image
   // -------------------------------------------------------------------
 
-  /** Generate a culturalized image with styled text. */
+  /**
+   * Replace the words in an image and keep the rest of the design.
+   * Get the originals from `extractTextSegments`.
+   */
+  async localizeImage(
+    image: FileInput,
+    replacements: ImageReplacement[],
+    languageCode: string,
+    options?: {
+      outputFormat?: string;
+      /** Variants to generate (1-5). */
+      numImages?: number;
+    },
+  ): Promise<ImageResult> {
+    if (replacements.length === 0) {
+      throw new TypeError("replacements is empty: give at least one original and its translation");
+    }
+    const file = await resolveFile(image);
+    const form = new FormData();
+    form.append("file", toBlob(file), file.filename);
+    form.append(
+      "replacements",
+      JSON.stringify(replacements.map(({ original, translated }) => ({ original, translated }))),
+    );
+    form.append("language_code", languageCode);
+    form.append("output_format", options?.outputFormat ?? "png");
+    form.append("num_images", String(options?.numImages ?? 1));
+    form.append("tool", "api");
+
+    const data = await this.request("POST", "/image/localize", {
+      formData: form,
+    });
+    return parseImageResult(data);
+  }
+
+  /** Draw a short text in the style of a reference image. To translate the words in an image, use `localizeImage`. */
   async culturalizeImage(
     image: FileInput,
     text: string,
@@ -484,7 +541,7 @@ export class Nativ {
     const form = new FormData();
     form.append(
       "file",
-      new Blob([file.data.buffer as ArrayBuffer], { type: file.contentType }),
+      toBlob(file),
       file.filename,
     );
     form.append("text", text);
@@ -509,7 +566,7 @@ export class Nativ {
     const form = new FormData();
     form.append(
       "file",
-      new Blob([file.data.buffer as ArrayBuffer], { type: file.contentType }),
+      toBlob(file),
       file.filename,
     );
     if (options?.countries?.length) {
@@ -755,7 +812,7 @@ export class Nativ {
     const form = new FormData();
     form.append(
       field,
-      new Blob([resolved.data.buffer as ArrayBuffer], { type: resolved.contentType }),
+      toBlob(resolved),
       filename,
     );
     return form;
@@ -839,12 +896,12 @@ export class Nativ {
     const form = new FormData();
     form.append(
       "reference",
-      new Blob([ref.data.buffer as ArrayBuffer], { type: ref.contentType }),
+      toBlob(ref),
       ref.filename || "reference.wav",
     );
     form.append(
       "consent",
-      new Blob([con.data.buffer as ArrayBuffer], { type: con.contentType }),
+      toBlob(con),
       con.filename || "consent.wav",
     );
     if (options?.languageCode) form.append("language_code", options.languageCode);
@@ -869,14 +926,14 @@ export class Nativ {
     const form = new FormData();
     form.append(
       "reference",
-      new Blob([ref.data.buffer as ArrayBuffer], { type: ref.contentType }),
+      toBlob(ref),
       ref.filename || "sample.wav",
     );
     if (options?.consent) {
       const con = await resolveFile(options.consent);
       form.append(
         "consent",
-        new Blob([con.data.buffer as ArrayBuffer], { type: con.contentType }),
+        toBlob(con),
         con.filename || "consent.wav",
       );
     }
@@ -962,7 +1019,7 @@ export class Nativ {
       const f = await resolveFile(options.subtitle);
       form.append(
         "subtitle",
-        new Blob([f.data.buffer as ArrayBuffer], { type: f.contentType }),
+        toBlob(f),
         f.filename || "subtitles.srt",
       );
     }
@@ -970,7 +1027,7 @@ export class Nativ {
       const f = await resolveFile(options.video);
       form.append(
         "video",
-        new Blob([f.data.buffer as ArrayBuffer], { type: f.contentType }),
+        toBlob(f),
         f.filename || "video.mp4",
       );
     }
@@ -978,7 +1035,7 @@ export class Nativ {
       const f = await resolveFile(options.glossary);
       form.append(
         "glossary",
-        new Blob([f.data.buffer as ArrayBuffer], { type: f.contentType }),
+        toBlob(f),
         f.filename || "glossary.csv",
       );
     }

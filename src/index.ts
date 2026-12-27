@@ -37,6 +37,7 @@ export type {
   OCRResult,
   GeneratedImage,
   ImageMetadata,
+  ImageReplacement,
   ImageResult,
   AffectedCountry,
   CulturalInspection,

@@ -48,6 +48,12 @@ export interface OCRResult {
 // Image
 // -----------------------------------------------------------------------
 
+/** One text in an image and its translation. */
+export interface ImageReplacement {
+  original: string;
+  translated: string;
+}
+
 export interface GeneratedImage {
   imageBase64: string;
 }

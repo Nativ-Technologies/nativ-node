@@ -87,7 +87,32 @@ const result = await client.extractText("screenshot.png");
 console.log(result.extractedText);
 ```
 
-### Image culturalization
+### Translate the words in an image
+
+Read the words, translate them, and put them back in place. The rest of the design stays as it is.
+
+```typescript
+import { writeFile } from "node:fs/promises";
+
+const words = await client.extractTextSegments("banner_en.png");
+const lines = await client.translateBatch(words, "French", {
+  context: "Words on a summer sale banner",
+  sharedContext: true,
+});
+
+const result = await client.localizeImage(
+  "banner_en.png",
+  words.map((original, i) => ({ original, translated: lines[i].translatedText })),
+  "fr-FR",
+);
+await writeFile("banner_fr.png", Buffer.from(result.images[0].imageBase64, "base64"));
+```
+
+Check `lines` before you make the image. The result is a flat image, not editable layers.
+
+### Styled text from a reference image
+
+`culturalizeImage` draws one short text in the style of a reference image.
 
 ```typescript
 const result = await client.culturalizeImage(

@@ -183,10 +183,16 @@ export interface TranslateBatchOptions {
   /** Character limit for each translation, for example 30 for ad headlines. */
   maxCharacters?: number;
   /**
-   * Translate related texts together, up to 32 in one paid request, so terms
+   * Translate related texts together, up to 500 in one paid request, so terms
    * stay consistent. If a request fails, no results are returned.
    */
   sharedContext?: boolean;
+  /**
+   * What each text is or where it appears, in the same order, for example the
+   * keys of a locale file. It helps with short texts: "Open" can be a button or
+   * a state. Use null where there is nothing to say. Needs `sharedContext: true`.
+   */
+  contextList?: (string | null | undefined)[];
 }
 
 // -----------------------------------------------------------------------

@@ -120,9 +120,9 @@ function raiseForStatus(
   throw new ServerError(detail, opts);
 }
 
-// One shared request takes this many texts. The API allows more, but answers
-// this size comfortably within its time limit.
-const SHARED_REQUEST_TEXTS = 32;
+// One request covers this many texts, and people pay for each request. The API
+// cuts a list into small AI calls itself and charges when every text is there.
+const SHARED_REQUEST_TEXTS = 500;
 const SHARED_REQUEST_CHARACTERS = 50_000;
 const SHARED_TIMEOUT = 200_000; // The API gives up on its own after 180 seconds.
 
@@ -411,19 +411,30 @@ export class Nativ {
   /**
    * Translate multiple texts to the same target language, in order.
    *
-   * With `sharedContext: true`, related texts are translated together, up to 32
-   * in one request. Terms stay consistent, and it costs one translation per
-   * request instead of one per text. Best for UI strings.
+   * With `sharedContext: true`, related texts are translated together, up to 500
+   * in one request. Terms stay consistent, and a request with up to 5,000 words
+   * costs 1,000 credits at most. Best for UI strings. `contextList` says what
+   * each text is, for example its key.
    */
   async translateBatch(
     texts: string[],
     targetLanguage: string,
     options: TranslateBatchOptions = {},
   ): Promise<Translation[]> {
-    const { sharedContext, ...rest } = options;
+    const { sharedContext, contextList, ...rest } = options;
+    if (contextList && !sharedContext) {
+      throw new ValidationError("contextList needs sharedContext: true.");
+    }
+    if (contextList && contextList.length !== texts.length) {
+      throw new ValidationError(
+        `contextList has ${contextList.length} notes for ${texts.length} texts. ` +
+          "Send one for each text, or null where there is none.",
+      );
+    }
     if (sharedContext) {
       const results: Translation[] = [];
       for (const group of sharedRequests(texts)) {
+        const notes = contextList?.slice(results.length, results.length + group.length);
         const body = translateBody(JSON.stringify(group), targetLanguage, {
           ...rest,
           includeRationale: false,
@@ -431,6 +442,7 @@ export class Nativ {
         // The API reads a list of texts only for the workflows it knows. This
         // one is shared with the MCP server.
         body.origin = "mcp_batch_translation";
+        if (notes?.some(Boolean)) body.context_list = notes.map((note) => note ?? null);
         const data = await this.request("POST", "/text/culturalize", {
           json: body,
           timeout: Math.max(this.timeout, SHARED_TIMEOUT),

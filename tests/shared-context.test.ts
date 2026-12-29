@@ -67,10 +67,43 @@ describe("related texts sent together", () => {
   it("are split when the list is long, in order", async () => {
     const fetch = translator();
     globalThis.fetch = fetch as never;
-    const texts = Array.from({ length: 70 }, (_, n) => `Text ${n}`);
+    const texts = Array.from({ length: 1100 }, (_, n) => `Text ${n}`);
     const results = await client().translateBatch(texts, "French", { sharedContext: true });
     expect(results.map((r) => r.translatedText)).toEqual(texts.map((text) => `fr:${text}`));
-    expect(fetch).toHaveBeenCalledTimes(3);
+    const sent = fetch.mock.calls.map(([, init]) => JSON.parse(init.body));
+    expect(sent.map((body) => JSON.parse(body.text).length)).toEqual([500, 500, 100]);
+    expect(sent.some((body) => "context_list" in body)).toBe(false);
+  });
+
+  it("stay within the text limit when they are long", async () => {
+    const fetch = translator();
+    globalThis.fetch = fetch as never;
+    await client().translateBatch(Array(5).fill("x".repeat(20_000)), "French", { sharedContext: true });
+    const sent = fetch.mock.calls.map(([, init]) => JSON.parse(init.body).text as string);
+    expect(sent.map((text) => JSON.parse(text).length)).toEqual([2, 2, 1]);
+    expect(Math.max(...sent.map((text) => text.length))).toBeLessThanOrEqual(50_000);
+  });
+
+  it("keep the note about each text", async () => {
+    const fetch = translator();
+    globalThis.fetch = fetch as never;
+    const texts = Array.from({ length: 501 }, (_, n) => `Text ${n}`);
+    const contextList = texts.map((_, n) => (n === 7 ? undefined : `screen${n}.title`));
+    await client().translateBatch(texts, "French", { sharedContext: true, contextList });
+    const sent = fetch.mock.calls.map(([, init]) => JSON.parse(init.body));
+    const expected = contextList.map((note) => note ?? null);
+    expect(sent.map((body) => body.context_list)).toEqual([expected.slice(0, 500), expected.slice(500)]);
+    expect(sent[0]).not.toHaveProperty("contextList");
+  });
+
+  it("refuse notes that do not fit, before anything is paid", async () => {
+    const fetch = translator();
+    globalThis.fetch = fetch as never;
+    await expect(client().translateBatch(["Open", "Save"], "French", { sharedContext: true, contextList: ["a", "b", "c"] }))
+      .rejects.toThrow("3 notes for 2 texts");
+    await expect(client().translateBatch(["Open"], "French", { contextList: ["door.state"] }))
+      .rejects.toThrow("sharedContext: true");
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it.each(['["one"]', '["one", ""]', "not json", '["one", 2]'])(

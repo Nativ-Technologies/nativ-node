@@ -55,8 +55,8 @@ describe("localizeFile", () => {
     const [{ language, options }] = client.calls;
     expect(language).toBe("Portuguese (Brazil)");
     expect(options).toMatchObject({ targetLanguageCode: "pt-BR", sharedContext: true });
-    expect(options.context).toMatch(/^A shop\n/);
-    expect(options.context).toContain("home.title, home.steps.0");
+    expect(options.context).toMatch(/^A shop\nThese are interface strings/);
+    expect(options.contextList).toEqual(["home.title", "home.steps.0", "home.steps.1", "cart.items"]);
   });
 
   it("only pays for new strings when it runs again", async () => {
@@ -87,13 +87,15 @@ describe("localizeFile", () => {
   });
 
   it("saves paid work when credits run out", async () => {
-    await write("locales/en.json", Object.fromEntries(Array.from({ length: 40 }, (_, n) => [`k${n}`, `Text ${n}`])));
+    await write("locales/en.json", Object.fromEntries(Array.from({ length: 510 }, (_, n) => [`k${n}`, `Text ${n}`])));
     await expect(localizeFile(new FakeNativ({}, 1), at("locales/en.json"), "fr")).rejects.toThrow("Insufficient");
-    expect(Object.keys(await read("locales/fr.json"))).toHaveLength(32);
+    expect(Object.keys(await read("locales/fr.json"))).toHaveLength(500);
     const client = new FakeNativ();
     await localizeFile(client, at("locales/en.json"), "fr");
-    expect(client.calls[0].texts).toHaveLength(8);
-    expect(Object.keys(await read("locales/fr.json"))).toHaveLength(40);
+    const last = Array.from({ length: 10 }, (_, n) => 500 + n);
+    expect(client.calls[0].texts).toEqual(last.map((n) => `Text ${n}`));
+    expect(client.calls[0].options.contextList).toEqual(last.map((n) => `k${n}`));
+    expect(Object.keys(await read("locales/fr.json"))).toHaveLength(510);
   });
 
   it("reads Flutter and Chrome extension files", async () => {

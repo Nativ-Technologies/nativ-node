@@ -278,11 +278,10 @@ async function read(file: string): Promise<{ data: Json; text: string }> {
   return { data, text };
 }
 
-function describe(context: string | undefined, paths: Path[]): string {
+function describe(context: string | undefined): string {
   const about =
     "These are interface strings from an app's locale file. Keep placeholders such as {name}, " +
-    "%{name}, {{count}} and %s, HTML tags and ICU plural syntax exactly as they are. Their keys, in the " +
-    `same order: ${paths.map((path) => path.join(".")).join(", ")}`;
+    "%{name}, {{count}} and %s, HTML tags and ICU plural syntax exactly as they are.";
   return context?.trim() ? `${context.trim()}\n${about}` : about;
 }
 
@@ -357,7 +356,8 @@ export async function localizeFile(
         targetLanguageCode: code,
         sourceLanguage: languageName(sourceCode),
         sourceLanguageCode: sourceCode,
-        context: describe(options.context, part.map(([path]) => path)),
+        context: describe(options.context),
+        contextList: part.map(([path]) => path.join(".")),
         formality: options.formality,
         sharedContext: true,
       });

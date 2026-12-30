@@ -412,9 +412,9 @@ export class Nativ {
    * Translate multiple texts to the same target language, in order.
    *
    * With `sharedContext: true`, related texts are translated together, up to 500
-   * in one request. Terms stay consistent, and a request with up to 5,000 words
-   * costs 1,000 credits at most. Best for UI strings. `contextList` says what
-   * each text is, for example its key.
+   * in one request. Terms stay consistent, and they cost as much as one text.
+   * Best for UI strings. `contextList` says what each text is, for example its
+   * key.
    */
   async translateBatch(
     texts: string[],
